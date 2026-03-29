@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence, useScroll, useTransform } from "motion/react";
+import React, { useState, useEffect, useRef, useMemo, memo, useCallback } from "react";
+import { motion, AnimatePresence, useScroll, useTransform, useInView } from "motion/react";
 import emailjs from "@emailjs/browser";
 import { 
   Video, 
@@ -39,7 +39,6 @@ interface Project {
   id: number;
   title: string;
   category: string;
-  thumbnail: string;
   videoUrl: string;
   aspectRatio?: "9/16" | "16/9";
 }
@@ -58,47 +57,37 @@ interface Experience {
 // --- Data ---
 
 const PROJECTS: Project[] = [
-  // UGC Ads
-  { id: 1, title: "UGC Ad Campaign 1", category: "UGC Ads", thumbnail: "https://images.pexels.com/photos/3585088/pexels-photo-3585088.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/494252666.sd.mp4?s=72ad57a58265679fa431c3621991281ad2190571&profile_id=165&oauth2_token_id=57447761" },
-  { id: 2, title: "UGC Ad Campaign 2", category: "UGC Ads", thumbnail: "https://images.pexels.com/photos/3585089/pexels-photo-3585089.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/494252666.sd.mp4?s=72ad57a58265679fa431c3621991281ad2190571&profile_id=165&oauth2_token_id=57447761" },
-  { id: 3, title: "UGC Ad Campaign 3", category: "UGC Ads", thumbnail: "https://images.pexels.com/photos/3585090/pexels-photo-3585090.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/494252666.sd.mp4?s=72ad57a58265679fa431c3621991281ad2190571&profile_id=165&oauth2_token_id=57447761" },
-  { id: 4, title: "UGC Ad Campaign 4", category: "UGC Ads", thumbnail: "https://images.pexels.com/photos/3585091/pexels-photo-3585091.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/494252666.sd.mp4?s=72ad57a58265679fa431c3621991281ad2190571&profile_id=165&oauth2_token_id=57447761" },
-  { id: 5, title: "UGC Ad Campaign 5", category: "UGC Ads", thumbnail: "https://images.pexels.com/photos/3585092/pexels-photo-3585092.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/494252666.sd.mp4?s=72ad57a58265679fa431c3621991281ad2190571&profile_id=165&oauth2_token_id=57447761" },
-  
   // AI Ads
-  { id: 6, title: "AI Cinematic Sequence", category: "AI Ads", thumbnail: "https://images.pexels.com/photos/8386440/pexels-photo-8386440.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/Sequence%2002_6_1.mp4" },
-  { id: 7, title: "AI Product Showcase 2", category: "AI Ads", thumbnail: "https://images.pexels.com/photos/8386441/pexels-photo-8386441.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/459389137.sd.mp4?s=9644591d3060a614bf78d05c695832769ba49c3b&profile_id=165&oauth2_token_id=57447761" },
-  { id: 8, title: "AI Product Showcase 3", category: "AI Ads", thumbnail: "https://images.pexels.com/photos/8386442/pexels-photo-8386442.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/459389137.sd.mp4?s=9644591d3060a614bf78d05c695832769ba49c3b&profile_id=165&oauth2_token_id=57447761" },
-  { id: 9, title: "AI Product Showcase 4", category: "AI Ads", thumbnail: "https://images.pexels.com/photos/8386443/pexels-photo-8386443.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/459389137.sd.mp4?s=9644591d3060a614bf78d05c695832769ba49c3b&profile_id=165&oauth2_token_id=57447761" },
-  { id: 10, title: "AI Product Showcase 5", category: "AI Ads", thumbnail: "https://images.pexels.com/photos/8386444/pexels-photo-8386444.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/459389137.sd.mp4?s=9644591d3060a614bf78d05c695832769ba49c3b&profile_id=165&oauth2_token_id=57447761" },
+  { id: 1, title: "AI Promo 1", category: "AI Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/ai%20ad%20nevia.mp4" },
+  { id: 2, title: "AI Promo 2", category: "AI Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/ai%20bag%20ad.mp4" },
+  { id: 3, title: "AI Promo 3", category: "AI Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/ai%20can.mp4" },
+  { id: 4, title: "AI Promo 4", category: "AI Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/ai%20perfume%20ad.mp4" },
+  { id: 5, title: "AI Promo 5", category: "AI Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/ai%20serum%20promo.mp4" },
+  { id: 6, title: "AI Promo 6", category: "AI Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/ai%20serum.mp4" },
+  { id: 7, title: "AI Promo 7", category: "AI Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/ai%20sunscream.mp4" },
 
-  // Long-form
-  { id: 11, title: "Documentary Short 1", category: "Long-form", thumbnail: "https://images.pexels.com/photos/3062541/pexels-photo-3062541.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/371433846.sd.mp4?s=231da737788348a170ee6111ae23f7499dcc321c&profile_id=165&oauth2_token_id=57447761" },
-  { id: 12, title: "Documentary Short 2", category: "Long-form", thumbnail: "https://images.pexels.com/photos/3062542/pexels-photo-3062542.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/371433846.sd.mp4?s=231da737788348a170ee6111ae23f7499dcc321c&profile_id=165&oauth2_token_id=57447761" },
-  { id: 13, title: "Documentary Short 3", category: "Long-form", thumbnail: "https://images.pexels.com/photos/3062543/pexels-photo-3062543.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/371433846.sd.mp4?s=231da737788348a170ee6111ae23f7499dcc321c&profile_id=165&oauth2_token_id=57447761" },
-  { id: 14, title: "Documentary Short 4", category: "Long-form", thumbnail: "https://images.pexels.com/photos/3062544/pexels-photo-3062544.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/371433846.sd.mp4?s=231da737788348a170ee6111ae23f7499dcc321c&profile_id=165&oauth2_token_id=57447761" },
-  { id: 15, title: "Documentary Short 5", category: "Long-form", thumbnail: "https://images.pexels.com/photos/3062545/pexels-photo-3062545.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/371433846.sd.mp4?s=231da737788348a170ee6111ae23f7499dcc321c&profile_id=165&oauth2_token_id=57447761" },
-
-  // Motion Graphics
-  { id: 16, title: "Dynamic Motion Graphics 1", category: "Motion Graphics", thumbnail: "https://images.pexels.com/photos/257700/pexels-photo-257700.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/434045526.sd.mp4?s=c27db30709f0561e5e73b2c9973549f64b3e093f&profile_id=165&oauth2_token_id=57447761" },
-  { id: 17, title: "Dynamic Motion Graphics 2", category: "Motion Graphics", thumbnail: "https://images.pexels.com/photos/257701/pexels-photo-257701.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/434045526.sd.mp4?s=c27db30709f0561e5e73b2c9973549f64b3e093f&profile_id=165&oauth2_token_id=57447761" },
-  { id: 18, title: "Dynamic Motion Graphics 3", category: "Motion Graphics", thumbnail: "https://images.pexels.com/photos/257702/pexels-photo-257702.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/434045526.sd.mp4?s=c27db30709f0561e5e73b2c9973549f64b3e093f&profile_id=165&oauth2_token_id=57447761" },
-  { id: 19, title: "Dynamic Motion Graphics 4", category: "Motion Graphics", thumbnail: "https://images.pexels.com/photos/257703/pexels-photo-257703.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/434045526.sd.mp4?s=c27db30709f0561e5e73b2c9973549f64b3e093f&profile_id=165&oauth2_token_id=57447761" },
-  { id: 20, title: "Dynamic Motion Graphics 5", category: "Motion Graphics", thumbnail: "https://images.pexels.com/photos/257704/pexels-photo-257704.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/434045526.sd.mp4?s=c27db30709f0561e5e73b2c9973549f64b3e093f&profile_id=165&oauth2_token_id=57447761" },
-
-  // Logo Animation
-  { id: 21, title: "AI Interface Logo Animation", category: "Logo Animation", thumbnail: "https://images.pexels.com/photos/8386440/pexels-photo-8386440.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/prompt-message-interface-of-artificial-intelligenc-2026-01-28-04-41-08-utc.mov", aspectRatio: "16/9" },
-  { id: 22, title: "Brand Logo Animation 2", category: "Logo Animation", thumbnail: "https://images.pexels.com/photos/4050313/pexels-photo-4050313.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/517090025.sd.mp4?s=f0962372580c86715f333303698d2f098555294b&profile_id=165&oauth2_token_id=57447761" },
-  { id: 23, title: "Brand Logo Animation 3", category: "Logo Animation", thumbnail: "https://images.pexels.com/photos/4050314/pexels-photo-4050314.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/517090025.sd.mp4?s=f0962372580c86715f333303698d2f098555294b&profile_id=165&oauth2_token_id=57447761" },
-  { id: 24, title: "Brand Logo Animation 4", category: "Logo Animation", thumbnail: "https://images.pexels.com/photos/4050315/pexels-photo-4050315.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/517090025.sd.mp4?s=f0962372580c86715f333303698d2f098555294b&profile_id=165&oauth2_token_id=57447761" },
-  { id: 25, title: "Brand Logo Animation 5", category: "Logo Animation", thumbnail: "https://images.pexels.com/photos/4050316/pexels-photo-4050316.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/517090025.sd.mp4?s=f0962372580c86715f333303698d2f098555294b&profile_id=165&oauth2_token_id=57447761" },
+  // UGC Ads
+  { id: 8, title: "UGC Promo 1", category: "UGC Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/ai%20ugc%20demo%202.mp4" },
+  { id: 9, title: "UGC Promo 2", category: "UGC Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/ai%20ugc%20demo.mp4" },
+  { id: 10, title: "UGC Promo 3", category: "UGC Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/cream%20ai%20ugc%20demo.mp4" },
+  { id: 11, title: "UGC Promo 4", category: "UGC Ads", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/ai%20videoes/ugc%20ai%20demo.mp4" },
 
   // SaaS Explainers
-  { id: 26, title: "SaaS Platform Explainer 1", category: "SaaS Explainers", thumbnail: "https://images.pexels.com/photos/3183150/pexels-photo-3183150.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/403737155.sd.mp4?s=74b9217a29c77d38378c0955d9fb9d1f607266d2&profile_id=165&oauth2_token_id=57447761" },
-  { id: 27, title: "SaaS Platform Explainer 2", category: "SaaS Explainers", thumbnail: "https://images.pexels.com/photos/3183151/pexels-photo-3183151.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/403737155.sd.mp4?s=74b9217a29c77d38378c0955d9fb9d1f607266d2&profile_id=165&oauth2_token_id=57447761" },
-  { id: 28, title: "SaaS Platform Explainer 3", category: "SaaS Explainers", thumbnail: "https://images.pexels.com/photos/3183152/pexels-photo-3183152.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/403737155.sd.mp4?s=74b9217a29c77d38378c0955d9fb9d1f607266d2&profile_id=165&oauth2_token_id=57447761" },
-  { id: 29, title: "SaaS Platform Explainer 4", category: "SaaS Explainers", thumbnail: "https://images.pexels.com/photos/3183153/pexels-photo-3183153.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/403737155.sd.mp4?s=74b9217a29c77d38378c0955d9fb9d1f607266d2&profile_id=165&oauth2_token_id=57447761" },
-  { id: 30, title: "SaaS Platform Explainer 5", category: "SaaS Explainers", thumbnail: "https://images.pexels.com/photos/3183154/pexels-photo-3183154.jpeg?auto=compress&cs=tinysrgb&w=400", videoUrl: "https://player.vimeo.com/external/403737155.sd.mp4?s=74b9217a29c77d38378c0955d9fb9d1f607266d2&profile_id=165&oauth2_token_id=57447761" },
+  { id: 12, title: "Explainers Promo 1", category: "SaaS Explainers", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/other%20vidoes/chatgpt%20animation.mp4", aspectRatio: "16/9" },
+
+  // Motion Graphics
+  { id: 13, title: "Motion Graphics Promo 1", category: "Motion Graphics", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/other%20vidoes/dont%20settle.mp4" },
+  { id: 14, title: "Motion Graphics Promo 2", category: "Motion Graphics", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/other%20vidoes/free%20sample.mp4" },
+  { id: 15, title: "Motion Graphics Promo 3", category: "Motion Graphics", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/other%20vidoes/hire%20me.mp4" },
+  { id: 18, title: "Podcast Demo", category: "Motion Graphics", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/other%20vidoes/podcast%20demo.mp4" },
+
+  // Long Form
+  { id: 16, title: "Long Form Promo 1", category: "Long Form", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/other%20vidoes/horizontal%20explainer%20video.mp4", aspectRatio: "16/9" },
+  { id: 19, title: "Timeline Showcase", category: "Long Form", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/other%20vidoes/timeline%20showcase.mp4", aspectRatio: "16/9" },
+  { id: 20, title: "Website Promo", category: "Long Form", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/other%20vidoes/website%20promo.mp4", aspectRatio: "16/9" },
+
+  // Logo Animation
+  { id: 17, title: "Pinterest Logo Animation", category: "Logo Animation", videoUrl: "https://pub-74c2f76516df4dc380b570fd138f8858.r2.dev/other%20vidoes/pintrest%20logo%20animation.mp4" },
 ];
 
 const EXPERIENCES: Experience[] = [
@@ -134,7 +123,7 @@ const EXPERIENCES: Experience[] = [
   },
 ];
 
-const CATEGORIES = ["UGC Ads", "AI Ads", "Long-form", "Motion Graphics", "Logo Animation", "SaaS Explainers"];
+const CATEGORIES = ["UGC Ads", "AI Ads", "Long Form", "Motion Graphics", "Logo Animation", "SaaS Explainers"];
 
 // --- Icons ---
 const XIcon = ({ className }: { className?: string }) => (
@@ -281,104 +270,152 @@ const Preloader = ({ onComplete }: { onComplete: () => void }) => {
   );
 };
 
-const VideoPlayer = ({ project }: { project: Project }) => {
+const VideoPlayer = memo(({ project }: { project: Project }) => {
   const isMobile = useIsMobile();
   const [isPlaying, setIsPlaying] = useState(false);
   const [aspectRatio, setAspectRatio] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [hasError, setHasError] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isInView = useInView(containerRef, { amount: 0.3 });
 
-  const togglePlay = () => {
+  // Auto-pause when out of view
+  useEffect(() => {
+    if (!isInView && isPlaying && videoRef.current) {
+      videoRef.current.pause();
+      setIsPlaying(false);
+    }
+  }, [isInView, isPlaying]);
+
+  const togglePlay = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
     if (videoRef.current) {
       if (isPlaying) {
         videoRef.current.pause();
+        setIsPlaying(false);
       } else {
         setIsLoading(true);
-        videoRef.current.play().catch(() => setIsLoading(false));
+        setHasError(false);
+        videoRef.current.play()
+          .then(() => setIsPlaying(true))
+          .catch((err) => {
+            console.error("Playback failed:", err);
+            setIsLoading(false);
+            setIsPlaying(false);
+            // Some browsers require muted for play() to work reliably
+            if (videoRef.current) {
+              videoRef.current.muted = true;
+              videoRef.current.play()
+                .then(() => setIsPlaying(true))
+                .catch(() => setHasError(true));
+            }
+          });
       }
-      setIsPlaying(!isPlaying);
     }
-  };
+  }, [isPlaying]);
 
   const handleMetadata = () => {
     if (videoRef.current) {
       const { videoWidth, videoHeight } = videoRef.current;
-      if (videoWidth > videoHeight) {
-        setAspectRatio(16 / 9);
-      } else {
-        setAspectRatio(9 / 16);
-      }
+      setAspectRatio(videoWidth / videoHeight);
     }
   };
 
   const handlePlaying = () => {
     setIsLoading(false);
+    setIsPlaying(true);
   };
 
   const handleWaiting = () => {
     setIsLoading(true);
   };
 
-  // Determine initial aspect ratio
-  const initialAspectRatio = project.aspectRatio === "16/9" ? "16/9" : "9/16";
+  const handleError = () => {
+    setIsLoading(false);
+    setHasError(true);
+  };
+
+  // Determine initial aspect ratio from project hint or default
+  const getInitialAspectRatio = () => {
+    if (project.aspectRatio === "16/9") return "16/9";
+    if (project.aspectRatio === "9/16") return "9/16";
+    return "9/16"; // Default for UGC/Ads
+  };
 
   return (
     <div
-      className={`group relative w-full bg-white/5 rounded-2xl overflow-hidden border border-white/10 cursor-pointer`}
-      style={{ aspectRatio: aspectRatio ? `${aspectRatio}` : initialAspectRatio }}
+      ref={containerRef}
+      className={`group relative w-full bg-white/5 rounded-2xl overflow-hidden border border-white/10 cursor-pointer transition-all duration-500 hover:border-lime-400/50 shadow-2xl will-change-transform`}
+      style={{ 
+        aspectRatio: aspectRatio ? `${aspectRatio}` : getInitialAspectRatio(),
+        transform: isPlaying ? 'scale(1.02)' : 'scale(1)'
+      }}
       onClick={togglePlay}
     >
       <video
         ref={videoRef}
         src={project.videoUrl}
-        poster={project.thumbnail}
         onLoadedMetadata={handleMetadata}
         onPlaying={handlePlaying}
         onWaiting={handleWaiting}
+        onError={handleError}
         onLoadStart={() => setIsLoading(true)}
         onCanPlay={() => setIsLoading(false)}
-        className="w-full h-full object-cover block"
+        className="w-full h-full object-cover block will-change-transform"
         playsInline
-        preload={isMobile ? "none" : "metadata"}
+        loop
+        muted={false}
+        preload="metadata"
         controlsList="nodownload"
         onContextMenu={(e) => e.preventDefault()}
         onEnded={() => setIsPlaying(false)}
       />
       
       <AnimatePresence>
-        {!isPlaying && (
+        {(!isPlaying || hasError) && (
           <motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className={`absolute inset-0 bg-black/40 flex items-center justify-center`}
+            className={`absolute inset-0 bg-black/40 flex items-center justify-center z-10`}
           >
-            <div className="w-14 h-14 md:w-20 md:h-20 bg-lime-400 rounded-full flex items-center justify-center text-black shadow-[0_0_30px_rgba(163,230,53,0.3)] group-hover:scale-110 transition-transform duration-500">
-              <Play className="w-6 h-6 md:w-8 md:h-8 fill-current ml-1" />
-            </div>
+            {hasError ? (
+              <div className="text-center p-4">
+                <p className="text-white/60 text-xs font-bold uppercase tracking-widest mb-2">Video Unavailable</p>
+                <div className="w-12 h-12 bg-red-500/20 rounded-full flex items-center justify-center mx-auto">
+                  <Video className="w-6 h-6 text-red-500" />
+                </div>
+              </div>
+            ) : (
+              <div className="w-14 h-14 md:w-20 md:h-20 bg-lime-400 rounded-full flex items-center justify-center text-black shadow-[0_0_30px_rgba(163,230,53,0.3)] group-hover:scale-110 transition-transform duration-500">
+                <Play className="w-6 h-6 md:w-8 md:h-8 fill-current ml-1" />
+              </div>
+            )}
           </motion.div>
         )}
+        
         {isLoading && isPlaying && (
           <motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className={`absolute inset-0 bg-black/20 ${!isMobile ? 'backdrop-blur-[1px]' : ''} flex items-center justify-center`}
+            className={`absolute inset-0 bg-black/20 ${!isMobile ? 'backdrop-blur-[1px]' : ''} flex items-center justify-center z-20`}
           >
             <div className="w-10 h-10 border-2 border-lime-400/20 border-t-lime-400 rounded-full animate-spin" />
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent opacity-60 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent opacity-60 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none z-0" />
       
-      <div className="absolute bottom-0 left-0 w-full p-4 md:p-6 translate-y-2 group-hover:translate-y-0 transition-all duration-300 pointer-events-none">
+      <div className="absolute bottom-0 left-0 w-full p-4 md:p-6 translate-y-2 group-hover:translate-y-0 transition-all duration-300 pointer-events-none z-30">
         <span className="text-[10px] font-black tracking-widest text-lime-400 uppercase mb-1 block">{project.category}</span>
         <h3 className="text-lg md:text-xl font-bold text-white leading-tight">{project.title}</h3>
       </div>
     </div>
   );
-};
+});
 
 const Navbar = () => {
   const isMobile = useIsMobile();
@@ -537,12 +574,15 @@ const Hero = () => {
 
 const Work = () => {
   const isMobile = useIsMobile();
-  const [activeCategory, setActiveCategory] = useState(CATEGORIES[0]);
+  const [activeCategory, setActiveCategory] = useState("AI Ads");
 
-  const filteredProjects = PROJECTS.filter(p => p.category === activeCategory);
+  const filteredProjects = useMemo(() => 
+    PROJECTS.filter(p => p.category === activeCategory),
+    [activeCategory]
+  );
 
   return (
-    <section id="work" className="py-20 md:py-32 relative bg-white/[0.01] border-y border-white/5">
+    <section id="work" className="py-20 md:py-32 relative bg-white/[0.01] border-y border-white/5" style={{ contentVisibility: 'auto', containIntrinsicSize: '0 800px' }}>
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 md:mb-16 gap-8">
           <div>
@@ -568,7 +608,11 @@ const Work = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {isMobile ? (
+          {filteredProjects.length === 0 ? (
+            <div className="col-span-full py-20 text-center">
+              <p className="text-white/30 font-bold tracking-widest uppercase text-sm">Projects Coming Soon</p>
+            </div>
+          ) : isMobile ? (
             filteredProjects.map((project) => (
               <div key={project.id} className="max-w-[450px] mx-auto w-full">
                 <VideoPlayer project={project} />
@@ -600,7 +644,7 @@ const About = () => {
   const skills = ["Adobe Premiere Pro", "After Effects", "DaVinci Resolve", "Photoshop", "Motion Graphics", "Color Grading", "Sound Design", "AI Video Tools"];
 
   return (
-    <section id="about" className="py-20 md:py-32 bg-lime-400/[0.02] border-b border-white/5">
+    <section id="about" className="py-20 md:py-32 bg-lime-400/[0.02] border-b border-white/5" style={{ contentVisibility: 'auto', containIntrinsicSize: '0 600px' }}>
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 md:gap-16 items-center">
           <div className="relative px-4 md:px-0">
