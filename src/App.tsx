@@ -276,9 +276,25 @@ const VideoPlayer = memo(({ project }: { project: Project }) => {
   const [aspectRatio, setAspectRatio] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const [hasEnteredView, setHasEnteredView] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const isInView = useInView(containerRef, { amount: 0.3 });
+  const isNearView = useInView(containerRef, { once: true, margin: "400px" });
+
+  // Start loading source when near view
+  useEffect(() => {
+    if (isNearView) {
+      setHasEnteredView(true);
+    }
+  }, [isNearView]);
+
+  // Force load when src becomes available
+  useEffect(() => {
+    if (hasEnteredView && videoRef.current) {
+      videoRef.current.load();
+    }
+  }, [hasEnteredView]);
 
   // Auto-pause when out of view
   useEffect(() => {
@@ -290,6 +306,8 @@ const VideoPlayer = memo(({ project }: { project: Project }) => {
 
   const togglePlay = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!hasEnteredView) setHasEnteredView(true);
+    
     if (videoRef.current) {
       if (isPlaying) {
         videoRef.current.pause();
@@ -313,7 +331,7 @@ const VideoPlayer = memo(({ project }: { project: Project }) => {
           });
       }
     }
-  }, [isPlaying]);
+  }, [isPlaying, hasEnteredView]);
 
   const handleMetadata = () => {
     if (videoRef.current) {
@@ -355,7 +373,7 @@ const VideoPlayer = memo(({ project }: { project: Project }) => {
     >
       <video
         ref={videoRef}
-        src={project.videoUrl}
+        src={hasEnteredView ? project.videoUrl : undefined}
         onLoadedMetadata={handleMetadata}
         onPlaying={handlePlaying}
         onWaiting={handleWaiting}
@@ -582,7 +600,7 @@ const Work = () => {
   );
 
   return (
-    <section id="work" className="py-20 md:py-32 relative bg-white/[0.01] border-y border-white/5" style={{ contentVisibility: 'auto', containIntrinsicSize: '0 800px' }}>
+    <section id="work" className="py-20 md:py-32 relative bg-white/[0.01] border-y border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 md:mb-16 gap-8">
           <div>
@@ -644,7 +662,7 @@ const About = () => {
   const skills = ["Adobe Premiere Pro", "After Effects", "DaVinci Resolve", "Photoshop", "Motion Graphics", "Color Grading", "Sound Design", "AI Video Tools"];
 
   return (
-    <section id="about" className="py-20 md:py-32 bg-lime-400/[0.02] border-b border-white/5" style={{ contentVisibility: 'auto', containIntrinsicSize: '0 600px' }}>
+    <section id="about" className="py-20 md:py-32 bg-lime-400/[0.02] border-b border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 md:gap-16 items-center">
           <div className="relative px-4 md:px-0">
@@ -819,7 +837,7 @@ const Contact = () => {
 
             <div className="flex gap-4">
               {[
-                { icon: <Instagram className="w-5 h-5 md:w-6 md:h-6" />, href: "#" },
+                { icon: <Instagram className="w-5 h-5 md:w-6 md:h-6" />, href: "https://www.instagram.com/ravi_kaneriya1?igsh=dHBxZGR6cXg4YmN0" },
                 { icon: <Linkedin className="w-5 h-5 md:w-6 md:h-6" />, href: "#" },
                 { icon: <XIcon className="w-5 h-5 md:w-6 md:h-6" />, href: "#" },
                 { icon: <WhatsAppIcon className="w-5 h-5 md:w-6 md:h-6" />, href: "https://wa.me/919106955702" },
@@ -992,7 +1010,7 @@ export default function App() {
     "jobTitle": "Video Editor & Motion Designer",
     "url": "https://ais-dev-hkcyzeaf2zejj6k5lzn3lz-342657512128.asia-east1.run.app",
     "sameAs": [
-      "https://www.instagram.com/",
+      "https://www.instagram.com/ravi_kaneriya1?igsh=dHBxZGR6cXg4YmN0",
       "https://www.linkedin.com/"
     ],
     "description": "Professional Video Editor and Motion Designer specializing in cinematic UGC ads, AI-driven content, and motion graphics.",
