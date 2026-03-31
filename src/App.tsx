@@ -659,7 +659,7 @@ const Work = () => {
 };
 
 const About = () => {
-  const skills = ["Adobe Premiere Pro", "After Effects", "DaVinci Resolve", "Photoshop", "Motion Graphics", "Color Grading", "Sound Design", "AI Video Tools"];
+  const skills = ["Adobe Premiere Pro", "After Effects", "Photoshop", "Motion Graphics", "Color Grading", "Sound Design", "AI Video Tools"];
 
   return (
     <section id="about" className="py-20 md:py-32 bg-lime-400/[0.02] border-b border-white/5">
